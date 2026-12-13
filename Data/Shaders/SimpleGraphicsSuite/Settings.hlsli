@@ -33,6 +33,7 @@ cbuffer SimpleGraphicsSuiteSettings : register(b13)
 	float SGS_LensDropsTime;   // seconds, random origin per wetting
 	float SGS_DiveSplash;      // 1 on diving in, fades to 0
 	float SGS_LensFilm;        // 1 on surfacing, fades to 0
+	float SGS_SSGIIntensity;   // 0.0-1.0, 0=off
 };
 
 #define SHARPENING_AMOUNT SGS_Sharpening

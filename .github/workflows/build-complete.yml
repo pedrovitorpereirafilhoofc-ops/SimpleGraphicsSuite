@@ -1,0 +1,59 @@
+name: Build Complete Mod
+
+on:
+  workflow_dispatch:
+
+env:
+  VCPKG_ROOT: ${{ github.workspace }}/vcpkg
+  SKYRIM_MODS_FOLDER: ${{ github.workspace }}/mods
+  MOD_FOLDER_NAME: Simple Graphics Suite
+
+jobs:
+  build:
+    runs-on: windows-latest
+
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Fetch NVIDIA SDKs
+        shell: pwsh
+        run: |
+          git clone --depth 1 https://github.com/NVIDIA/nvapi.git extern/nvapi
+          git clone --depth 1 https://github.com/NVIDIA-RTX/Streamline.git extern/Streamline
+
+      - name: Bootstrap vcpkg
+        shell: pwsh
+        run: |
+          git clone --depth 1 https://github.com/microsoft/vcpkg.git vcpkg
+          & "$env:GITHUB_WORKSPACE/vcpkg/bootstrap-vcpkg.bat"
+
+      - name: Create deployment folder
+        shell: pwsh
+        run: New-Item -ItemType Directory -Force -Path "$env:SKYRIM_MODS_FOLDER" | Out-Null
+
+      - name: Configure
+        shell: cmd
+        run: |
+          call "C:\Program Files\Microsoft Visual Studio\2022\Enterprise\VC\Auxiliary\Build\vcvars64.bat"
+          cmake --preset release
+
+      - name: Build and deploy
+        shell: cmd
+        run: |
+          call "C:\Program Files\Microsoft Visual Studio\2022\Enterprise\VC\Auxiliary\Build\vcvars64.bat"
+          cmake --build build/release --target deploy_content --config Release
+
+      - name: Create complete mod ZIP
+        shell: pwsh
+        run: |
+          $source = Join-Path $env:SKYRIM_MODS_FOLDER "Simple Graphics Suite"
+          Compress-Archive -Path "$source/*" -DestinationPath "$env:GITHUB_WORKSPACE/SimpleGraphicsSuite-Complete.zip"
+
+      - name: Upload complete mod
+        uses: actions/upload-artifact@v4
+        with:
+          name: SimpleGraphicsSuite-Complete
+          path: SimpleGraphicsSuite-Complete.zip

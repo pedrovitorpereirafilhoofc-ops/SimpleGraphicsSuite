@@ -49,6 +49,7 @@ struct Settings
         float lensFlare = 0.0f;  // 0.0-1.0, 0=off
         float distanceHaze = 0.0f;  // 0.0-1.0, 0=off
         float highlightGlow = 0.0f;  // 0.0-1.0, 0=off
+        float ssgiStrength = 0.0f;  // 0.0-1.0, 0=off
         bool underwaterEffects = false;
         bool rainDrops = false;
 

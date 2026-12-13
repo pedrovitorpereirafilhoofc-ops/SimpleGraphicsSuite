@@ -83,6 +83,8 @@ namespace
             static_cast<float>(ini.GetDoubleValue("PostProcessing", "DistanceHaze", section.distanceHaze));
         section.highlightGlow =
             static_cast<float>(ini.GetDoubleValue("PostProcessing", "HighlightGlow", section.highlightGlow));
+        section.ssgiStrength =
+            static_cast<float>(ini.GetDoubleValue("PostProcessing", "SSGIStrength", section.ssgiStrength));
         section.underwaterEffects = ini.GetBoolValue("PostProcessing", "UnderwaterEffects", section.underwaterEffects);
         section.rainDrops = ini.GetBoolValue("PostProcessing", "RainDrops", section.rainDrops);
         section.lutName = ini.GetValue("PostProcessing", "LUT", section.lutName.c_str());
@@ -107,6 +109,7 @@ namespace
         ini.SetDoubleValue("PostProcessing", "LensFlare", section.lensFlare);
         ini.SetDoubleValue("PostProcessing", "DistanceHaze", section.distanceHaze);
         ini.SetDoubleValue("PostProcessing", "HighlightGlow", section.highlightGlow);
+        ini.SetDoubleValue("PostProcessing", "SSGIStrength", section.ssgiStrength);
         ini.SetBoolValue("PostProcessing", "UnderwaterEffects", section.underwaterEffects);
         ini.SetBoolValue("PostProcessing", "RainDrops", section.rainDrops);
         ini.SetValue("PostProcessing", "LUT", section.lutName.c_str());
@@ -196,6 +199,7 @@ namespace
         pp.lensFlare = std::clamp(pp.lensFlare, 0.0f, 1.0f);
         pp.distanceHaze = std::clamp(pp.distanceHaze, 0.0f, 1.0f);
         pp.highlightGlow = std::clamp(pp.highlightGlow, 0.0f, 1.0f);
+        pp.ssgiStrength = std::clamp(pp.ssgiStrength, 0.0f, 1.0f);
         pp.lutStrength = std::clamp(pp.lutStrength, 0.0f, 1.0f);
         // A name, not a path.
         if (pp.lutName.find_first_of("/\\") != std::string::npos || pp.lutName.find("..") != std::string::npos) {

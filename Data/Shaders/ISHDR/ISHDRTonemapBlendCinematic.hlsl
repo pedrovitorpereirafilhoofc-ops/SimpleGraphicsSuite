@@ -161,6 +161,7 @@ struct PS_OUTPUT
 #include "../SimpleGraphicsSuite/Hash.hlsli"
 #include "../SimpleGraphicsSuite/Water.hlsli"
 #include "../SimpleGraphicsSuite/LensFlare.hlsli"
+#include "../SimpleGraphicsSuite/SSGI.hlsli"
 #include "../ISHDR/ictcp_colorspaces.fx"
 #else
 #include "SimpleGraphicsSuite/FSR1.hlsli"
@@ -169,6 +170,7 @@ struct PS_OUTPUT
 #include "SimpleGraphicsSuite/Hash.hlsli"
 #include "SimpleGraphicsSuite/Water.hlsli"
 #include "SimpleGraphicsSuite/LensFlare.hlsli"
+#include "SimpleGraphicsSuite/SSGI.hlsli"
 #include "ictcp_colorspaces.fx"
 #endif
 
@@ -547,6 +549,14 @@ PS_OUTPUT main(PS_INPUT input)
 		loadingOut.Color.rgb = Vanilla(Color, texCoord, scaledUV.xy);
 		loadingOut.Color.a = 1.0;
 		return loadingOut;
+	}
+
+	if (SGS_SSGIIntensity > 0.0) {
+		const float2 renderInvTexel = float2(SCREEN_INV_WIDTH, SCREEN_INV_HEIGHT) /
+			DynamicRes_WidthX_HeightY_PreviousWidthZ_PreviousHeightW.xy;
+		Color += SGS_ApplySSGI(TextureColor, TextureColorSampler, TextureDepth, scaledUV,
+			input.Position.xy, renderInvTexel, InvProjMatrixUnjittered, ProjMatrixUnjittered) *
+			(SGS_SSGIIntensity * 0.35);
 	}
 
 	// Before RCAS, so moving and still pixels get the same sharpening.

@@ -57,7 +57,7 @@ namespace PostProcessing
             float lensDropsTime;
             float diveSplash;
             float lensFilm;
-            float pad1;
+            float ssgiStrength;
             float pad2;
         };
         static_assert(sizeof(SettingsCB) == 112);
@@ -314,6 +314,7 @@ namespace PostProcessing
             dst->lensDropsTime = g_lensDropsTime;
             dst->diveSplash = g_diveSplash;
             dst->lensFilm = g_lensFilm;
+            dst->ssgiStrength = postProcessing.ssgiStrength;
 
             context->Unmap(static_cast<REX::W32::ID3D11Resource*>(g_settingsBuffer), 0);
         }
@@ -465,7 +466,8 @@ namespace PostProcessing
                     }
 
                     if (settings.masterEnabled &&
-                        (settings.postProcessing.motionBlurStrength > 0.0f || settings.postProcessing.distanceHaze > 0.0f)) {
+                        (settings.postProcessing.motionBlurStrength > 0.0f ||
+                            settings.postProcessing.distanceHaze > 0.0f || settings.postProcessing.ssgiStrength > 0.0f)) {
                         auto& depthStencils = RE::BSGraphics::Renderer::GetSingleton()->GetDepthStencilData();
                         auto* depthSRV = reinterpret_cast<REX::W32::ID3D11ShaderResourceView*>(
                             depthStencils.depthStencils[RE::RENDER_TARGET_DEPTHSTENCIL::kMAIN].depthSRV);
@@ -608,7 +610,8 @@ namespace PostProcessing
             const auto& pp = a_settings.postProcessing;
             return pp.enabled || pp.sharpening > 0.0f || pp.motionBlurStrength > 0.0f || pp.vignette > 0.0f ||
                 pp.filmGrain > 0.0f || pp.lensFlare > 0.0f || pp.distanceHaze > 0.0f || pp.highlightGlow > 0.0f ||
-                pp.underwaterEffects || pp.rainDrops || !pp.lutName.empty() || a_settings.upscaling.enabled;
+                pp.ssgiStrength > 0.0f || pp.underwaterEffects || pp.rainDrops || !pp.lutName.empty() ||
+                a_settings.upscaling.enabled;
         }
 
         int g_loggedEnabled = -1;
@@ -634,6 +637,7 @@ namespace PostProcessing
             std::size_t ok = 0;
             std::size_t failed = 0;
 
+            RenderPass::ClearCompileFailureCache();
             for (auto& shader : g_replaced) {
                 auto* recompiled = CompilePixelShader(shader.path);
                 if (!recompiled) {

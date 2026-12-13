@@ -1,10 +1,16 @@
 #pragma once
 
-// Full-screen passes issued from C++, used by Accessibility.
+// Runtime HLSL compiler and full-screen passes issued from C++.
 namespace RenderPass
 {
     REX::W32::ID3D11PixelShader* CompilePixelShader(
         const std::filesystem::path& a_path, const D3D_SHADER_MACRO* a_macros = nullptr);
+
+    ID3D11ComputeShader* CompileComputeShader(
+        const std::filesystem::path& a_path, const D3D_SHADER_MACRO* a_macros = nullptr);
+
+    // Clears compile failures so a disk reload can retry edited sources.
+    void ClearCompileFailureCache();
 
     // Binds a_srvs to t0.. and a_samplers to s0.., draws into a_rtv.
     void Draw(REX::W32::ID3D11RenderTargetView* a_rtv, std::uint32_t a_width, std::uint32_t a_height,

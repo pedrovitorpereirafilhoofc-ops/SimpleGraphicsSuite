@@ -2,12 +2,12 @@
 
 #include "Config.h"
 #include "RE/BSGraphics.h"
+#include "RenderPass.h"
 #include "Streamline.h"
 
 #include <cmath>
 #include <cstring>
 #include <d3d11.h>
-#include <d3dcompiler.h>
 
 namespace DLSS
 {
@@ -157,27 +157,9 @@ namespace DLSS
                 return true;
 
             const auto path = std::filesystem::path("Data/Shaders/SimpleGraphicsSuite/EncodeUpscalingTextures.hlsl");
-            ID3DBlob*  blob = nullptr;
-            ID3DBlob*  errors = nullptr;
-            const auto compiled = D3DCompileFromFile(path.c_str(), nullptr, D3D_COMPILE_STANDARD_FILE_INCLUDE,
-                "main", "cs_5_0", D3DCOMPILE_OPTIMIZATION_LEVEL3, 0, &blob, &errors);
-            if (FAILED(compiled)) {
-                logger::warn("DLSS: upscaling texture encode shader compile failed: {}",
-                    errors ? static_cast<const char*>(errors->GetBufferPointer()) : "unknown error");
-                if (errors)
-                    errors->Release();
-                if (blob)
-                    blob->Release();
-                return false;
-            }
-            if (errors)
-                errors->Release();
-
-            const auto created =
-                g_device->CreateComputeShader(blob->GetBufferPointer(), blob->GetBufferSize(), nullptr, &g_encodeShader);
-            blob->Release();
-            if (FAILED(created)) {
-                logger::warn("DLSS: couldn't create the upscaling texture encode compute shader");
+            g_encodeShader = RenderPass::CompileComputeShader(path);
+            if (!g_encodeShader) {
+                logger::warn("DLSS: couldn't compile the upscaling texture encode compute shader");
                 return false;
             }
             return true;

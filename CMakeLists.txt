@@ -68,6 +68,24 @@ add_commonlibsse_plugin(
         src/Features/DLSS.cpp
 )
 
+# A standalone DLL keeps D3DCompileFromFile and shader-cache writes out of the
+# SKSE plugin. The plugin loads it by absolute path and creates D3D shaders
+# from the returned bytecode.
+add_library(SimpleGraphicsSuiteShaderCompiler SHARED
+    src/ShaderCompilerDll.cpp
+)
+
+set_target_properties(SimpleGraphicsSuiteShaderCompiler PROPERTIES
+    OUTPUT_NAME "SimpleGraphicsSuiteShaderCompiler"
+)
+
+target_include_directories(SimpleGraphicsSuiteShaderCompiler PRIVATE include)
+target_compile_features(SimpleGraphicsSuiteShaderCompiler PRIVATE cxx_std_23)
+target_compile_definitions(SimpleGraphicsSuiteShaderCompiler PRIVATE SIMPLEGRAPHICSSUITE_SHADERCOMPILER_DLL)
+target_link_libraries(SimpleGraphicsSuiteShaderCompiler PRIVATE d3dcompiler.lib)
+target_compile_options(SimpleGraphicsSuiteShaderCompiler PRIVATE /Z7)
+target_link_options(SimpleGraphicsSuiteShaderCompiler PRIVATE /DEBUG /OPT:REF /OPT:NOICF)
+
 # include/ holds NativeSystemMenuFramework.h, header-only and resolved through
 # GetProcAddress, so nothing to link there. extern/nvapi is the NVIDIA NVAPI
 # SDK: headers at its root, plus the prebuilt import lib below.
@@ -100,7 +118,7 @@ if(DEFINED OUTPUT_FOLDER)
         COMMAND "${CMAKE_COMMAND}" -E make_directory "${DLL_FOLDER}"
         VERBATIM
     )
-    add_dependencies(deploy_content "${PROJECT_NAME}")
+    add_dependencies(deploy_content "${PROJECT_NAME}" SimpleGraphicsSuiteShaderCompiler)
 
     add_custom_command(
         TARGET deploy_content
@@ -114,6 +132,24 @@ if(DEFINED OUTPUT_FOLDER)
         TARGET deploy_content
         POST_BUILD
         COMMAND "${CMAKE_COMMAND}" -E copy_if_different "$<TARGET_PDB_FILE:${PROJECT_NAME}>" "${DLL_FOLDER}/$<TARGET_PDB_FILE_NAME:${PROJECT_NAME}>"
+        VERBATIM
+    )
+
+    add_custom_command(
+        TARGET deploy_content
+        POST_BUILD
+        COMMAND "${CMAKE_COMMAND}" -E copy_if_different
+            "$<TARGET_FILE:SimpleGraphicsSuiteShaderCompiler>"
+            "${DLL_FOLDER}/$<TARGET_FILE_NAME:SimpleGraphicsSuiteShaderCompiler>"
+        VERBATIM
+    )
+
+    add_custom_command(
+        TARGET deploy_content
+        POST_BUILD
+        COMMAND "${CMAKE_COMMAND}" -E copy_if_different
+            "$<TARGET_PDB_FILE:SimpleGraphicsSuiteShaderCompiler>"
+            "${DLL_FOLDER}/$<TARGET_PDB_FILE_NAME:SimpleGraphicsSuiteShaderCompiler>"
         VERBATIM
     )
 

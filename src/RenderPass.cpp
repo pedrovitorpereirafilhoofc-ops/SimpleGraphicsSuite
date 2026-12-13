@@ -1,11 +1,122 @@
 #include "RenderPass.h"
 
+#include "ShaderCompilerDll.h"
+
+#include <windows.h>
+
 #include <d3dcompiler.h>
+#include <mutex>
+#include <vector>
 
 namespace RenderPass
 {
     namespace
     {
+        std::mutex g_compileFailuresMutex;
+        std::unordered_map<std::string, bool> g_compileFailures;
+
+        std::string CompileFailureKey(const std::filesystem::path& a_path, const char* a_entryPoint,
+            const char* a_target, const D3D_SHADER_MACRO* a_macros)
+        {
+            std::string key = a_path.string();
+            key += '\n';
+            key += a_entryPoint ? a_entryPoint : "";
+            key += '\n';
+            key += a_target ? a_target : "";
+            for (; a_macros && a_macros->Name; ++a_macros) {
+                key += '\n';
+                key += a_macros->Name;
+                key += '=';
+                if (a_macros->Definition)
+                    key += a_macros->Definition;
+            }
+            return key;
+        }
+
+        void RecordCompileFailure(const std::string& a_key)
+        {
+            std::lock_guard lock(g_compileFailuresMutex);
+            g_compileFailures.emplace(a_key, true);
+        }
+
+        HMODULE GetCompilerDll()
+        {
+            static const HMODULE module = [] {
+                const auto* plugin = SKSE::PluginDeclaration::GetSingleton();
+                const auto pluginName = std::string(plugin->GetName());
+                std::wstring moduleName(pluginName.begin(), pluginName.end());
+                moduleName += L".dll";
+
+                if (const auto pluginModule = GetModuleHandleW(moduleName.c_str())) {
+                    std::vector<wchar_t> path(32768);
+                    const auto length = GetModuleFileNameW(pluginModule, path.data(), static_cast<DWORD>(path.size()));
+                    if (length > 0 && length < path.size()) {
+                        const auto compilerPath =
+                            std::filesystem::path(path.data()).parent_path() / L"SimpleGraphicsSuiteShaderCompiler.dll";
+                        if (const auto loaded = LoadLibraryW(compilerPath.c_str()))
+                            return loaded;
+                    }
+                }
+                return LoadLibraryW(L"SimpleGraphicsSuiteShaderCompiler.dll");
+            }();
+
+            if (!module)
+                logger::error("RenderPass: couldn't load SimpleGraphicsSuiteShaderCompiler.dll");
+            return module;
+        }
+
+        template <class T>
+        T GetCompilerFunction(const char* a_name)
+        {
+            static T cache = nullptr;
+            if (!cache) {
+                if (const auto module = GetCompilerDll())
+                    cache = reinterpret_cast<T>(GetProcAddress(module, a_name));
+            }
+            return cache;
+        }
+
+        bool CompileHlslBytecode(const std::filesystem::path& a_path, const char* a_entryPoint,
+            const char* a_target, const D3D_SHADER_MACRO* a_macros, std::uint8_t** a_bytecode,
+            std::size_t* a_bytecodeSize)
+        {
+            const auto failureKey = CompileFailureKey(a_path, a_entryPoint, a_target, a_macros);
+            {
+                std::lock_guard lock(g_compileFailuresMutex);
+                if (g_compileFailures.contains(failureKey))
+                    return false;
+            }
+
+            const auto compile = GetCompilerFunction<CompileHlslToCache_t>("CompileHlslToCache");
+            if (!compile) {
+                logger::error("RenderPass: SimpleGraphicsSuiteShaderCompiler.dll has no CompileHlslToCache export");
+                RecordCompileFailure(failureKey);
+                return false;
+            }
+
+            const auto* plugin = SKSE::PluginDeclaration::GetSingleton();
+            const auto cacheDirectory =
+                std::filesystem::path("Data/SKSE/Plugins") / std::string(plugin->GetName()) / "ShaderCache";
+
+            char errors[4096] = {};
+            if (!compile(a_path.c_str(), cacheDirectory.c_str(), a_entryPoint, a_target, a_macros,
+                    a_bytecode, a_bytecodeSize, errors, sizeof(errors))) {
+                logger::warn("RenderPass: shader compile failed for {} [{}]: {}", a_path.string(), a_target,
+                    errors[0] ? errors : "unknown error");
+                RecordCompileFailure(failureKey);
+                return false;
+            }
+            return true;
+        }
+
+        void FreeCompiledShader(std::uint8_t* a_bytecode)
+        {
+            if (!a_bytecode)
+                return;
+            if (const auto freeBytecode = GetCompilerFunction<FreeCompiledShader_t>("FreeCompiledShader"))
+                freeBytecode(a_bytecode);
+        }
+
         constexpr const char* kFullScreenTriangleVS = R"(
             void main(uint id : SV_VertexID, out float4 pos : SV_Position, out float2 uv : TEXCOORD0)
             {
@@ -26,7 +137,8 @@ namespace RenderPass
             ID3DBlob* shaderBlob = nullptr;
             ID3DBlob* errors = nullptr;
             const auto compiled = D3DCompile(kFullScreenTriangleVS, strlen(kFullScreenTriangleVS), "RenderPass_VS",
-                nullptr, nullptr, "main", "vs_5_0", D3DCOMPILE_OPTIMIZATION_LEVEL3, 0, &shaderBlob, &errors);
+                nullptr, nullptr, "main", "vs_5_0",
+                D3DCOMPILE_ENABLE_STRICTNESS | D3DCOMPILE_OPTIMIZATION_LEVEL3, 0, &shaderBlob, &errors);
 
             if (FAILED(compiled)) {
                 logger::error("RenderPass: full-screen triangle VS failed to compile: {}",
@@ -52,34 +164,46 @@ namespace RenderPass
         const std::filesystem::path& a_path, const D3D_SHADER_MACRO* a_macros)
     {
         auto* device = RE::BSGraphics::Renderer::GetSingleton()->GetRuntimeData().forwarder;
-
-        ID3DBlob* shaderBlob = nullptr;
-        ID3DBlob* errors = nullptr;
-        const auto compiled = D3DCompileFromFile(a_path.c_str(), a_macros, D3D_COMPILE_STANDARD_FILE_INCLUDE, "main",
-            "ps_5_0", D3DCOMPILE_OPTIMIZATION_LEVEL3, 0, &shaderBlob, &errors);
-
-        if (FAILED(compiled)) {
-            logger::warn("RenderPass: shader compile failed for {}: {}", a_path.string(),
-                errors ? static_cast<const char*>(errors->GetBufferPointer()) : "unknown error");
-            if (errors)
-                errors->Release();
-            if (shaderBlob)
-                shaderBlob->Release();
+        std::uint8_t* bytecode = nullptr;
+        std::size_t bytecodeSize = 0;
+        if (!CompileHlslBytecode(a_path, "main", "ps_5_0", a_macros, &bytecode, &bytecodeSize))
             return nullptr;
-        }
-        if (errors)
-            errors->Release();
 
         REX::W32::ID3D11PixelShader* shader = nullptr;
-        const auto created =
-            device->CreatePixelShader(shaderBlob->GetBufferPointer(), shaderBlob->GetBufferSize(), nullptr, &shader);
-        shaderBlob->Release();
+        const auto created = device->CreatePixelShader(bytecode, bytecodeSize, nullptr, &shader);
+        FreeCompiledShader(bytecode);
 
         if (FAILED(created)) {
             logger::warn("RenderPass: pixel shader creation failed for {}", a_path.string());
             return nullptr;
         }
         return shader;
+    }
+
+    ID3D11ComputeShader* CompileComputeShader(
+        const std::filesystem::path& a_path, const D3D_SHADER_MACRO* a_macros)
+    {
+        auto* device = RE::BSGraphics::Renderer::GetSingleton()->GetRuntimeData().forwarder;
+        std::uint8_t* bytecode = nullptr;
+        std::size_t bytecodeSize = 0;
+        if (!CompileHlslBytecode(a_path, "main", "cs_5_0", a_macros, &bytecode, &bytecodeSize))
+            return nullptr;
+
+        ID3D11ComputeShader* shader = nullptr;
+        const auto created = device->CreateComputeShader(bytecode, bytecodeSize, nullptr, &shader);
+        FreeCompiledShader(bytecode);
+
+        if (FAILED(created)) {
+            logger::warn("RenderPass: compute shader creation failed for {}", a_path.string());
+            return nullptr;
+        }
+        return shader;
+    }
+
+    void ClearCompileFailureCache()
+    {
+        std::lock_guard lock(g_compileFailuresMutex);
+        g_compileFailures.clear();
     }
 
     void Draw(REX::W32::ID3D11RenderTargetView* a_rtv, std::uint32_t a_width, std::uint32_t a_height,

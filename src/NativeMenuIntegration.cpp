@@ -70,6 +70,14 @@ namespace NativeMenuIntegration
             RequestSaveSettings();
         }
 
+        float __stdcall GetSSGIStrength() { return ActiveSettings()->postProcessing.ssgiStrength; }
+        void  __stdcall SetSSGIStrength(float a_value)
+        {
+            EditableSettings().postProcessing.ssgiStrength = a_value;
+            PublishSettings();
+            RequestSaveSettings();
+        }
+
         float __stdcall GetUnderwaterEffects() { return ActiveSettings()->postProcessing.underwaterEffects ? 1.0f : 0.0f; }
         void  __stdcall SetUnderwaterEffects(float a_value)
         {
@@ -633,6 +641,8 @@ namespace NativeMenuIntegration
                 &SetDistanceHaze, 0.0f, {}, nullptr, &FormatPercent, "$SGS_DISTANCE_HAZE_DESC", &OnSettingCommit);
             AddVanillaSetting("$SGS_EFFECTS_TAB", Type::kSlider, "$SGS_HIGHLIGHT_GLOW", &GetHighlightGlow,
                 &SetHighlightGlow, 0.0f, {}, nullptr, &FormatPercent, "$SGS_HIGHLIGHT_GLOW_DESC", &OnSettingCommit);
+            AddVanillaSetting("$SGS_EFFECTS_TAB", Type::kSlider, "$SGS_SSGI_STRENGTH", &GetSSGIStrength,
+                &SetSSGIStrength, 0.0f, {}, nullptr, &FormatPercent, "$SGS_SSGI_STRENGTH_DESC", &OnSettingCommit);
             AddVanillaSetting("$SGS_EFFECTS_TAB", Type::kCheckbox, "$SGS_UNDERWATER_EFFECTS", &GetUnderwaterEffects,
                 &SetUnderwaterEffects, 0.0f, {}, nullptr, nullptr, "$SGS_UNDERWATER_EFFECTS_DESC", &OnSettingCommit);
             AddVanillaSetting("$SGS_EFFECTS_TAB", Type::kCheckbox, "$SGS_RAIN_DROPS", &GetRainDrops, &SetRainDrops,

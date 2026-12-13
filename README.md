@@ -2,12 +2,12 @@
 
 All-in-one SKSE graphics plugin for Skyrim SE/AE/VR.
 
-One DLL, one ini. The plugin runs on its own. If [NativeSystemMenuFramework](https://github.com/RoseEden30/NativeSystemMenuFramework) is installed, every setting also shows up as real vanilla rows under System > Settings - optional, never required.
+One plugin DLL, one shader compiler DLL, one ini. The plugin runs on its own and compiles HLSL through the compiler DLL into `Data/SKSE/Plugins/SimpleGraphicsSuite/ShaderCache`; the game receives the resulting bytecode directly. If [NativeSystemMenuFramework](https://github.com/RoseEden30/NativeSystemMenuFramework) is installed, every setting also shows up as real vanilla rows under System > Settings - optional, never required.
 
 ## Modules
 
 - **Anti-aliasing** - TAA, FXAA, or NVIDIA DLAA through Streamline (not in VR), with texture deblur. Mutually exclusive; picking one turns the others off.
-- **Post-processing** - doodlum's Vanilla HDR tonemap with six selectable curves and an exposure offset, FidelityFX RCAS sharpening, exposure/contrast/saturation/bloom intensity, `.cube` LUT color grading, motion blur off the engine's own motion vector buffer, film grain, lens flare, distance haze, highlight glow, a vignette that can be limited to sneaking, underwater ripples with drips on the lens after surfacing, and rain drops on the lens when out in the rain.
+- **Post-processing** - doodlum's Vanilla HDR tonemap with six selectable curves and an exposure offset, FidelityFX RCAS sharpening, exposure/contrast/saturation/bloom intensity, `.cube` LUT color grading, screen-space global illumination, motion blur off the engine's own motion vector buffer, film grain, lens flare, distance haze, highlight glow, a vignette that can be limited to sneaking, underwater ripples with drips on the lens after surfacing, and rain drops on the lens when out in the rain.
 - **Render scale** - renders the 3D scene below native resolution through the engine's dynamic resolution, then reconstructs with FidelityFX FSR1 (EASU). Ignored under FXAA and DLAA, which both take the resolution back.
 - **Soft shadows** - scales the engine's own shadow softness with scene lighting: soft in dim/overcast light, sharp in direct sun, fixed indoors.
 - **Accessibility** - protanopia, deuteranopia and tritanopia daltonization and a high contrast edge sharpening pass, both applied over the finished frame so they correct the UI too.
